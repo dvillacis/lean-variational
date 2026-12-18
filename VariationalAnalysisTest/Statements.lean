@@ -124,4 +124,11 @@ example {φ : E → EReal} {x₀ g : E}
       ProtoDifferentiableAt (subdiff φ) x₀ (InnerProductSpace.toDual ℝ E g) :=
   h.twiceEpiDifferentiableAt_iff_protoDifferentiableAt
 
+open InnerProductSpace in
+/-- Regular coderivative criterion [Mordukhovich 2018, Thm. 5.2]. -/
+example {T : E → Set E} (hc : IsClosed (graph T)) (hne : (graph T).Nonempty) :
+    IsMaximalMonotoneOp T ↔ IsHypomonotoneOp T ∧ ∀ x y z w : E,
+      toDual ℝ E z ∈ regularCoderiv T x y (toDual ℝ E w) → 0 ≤ inner ℝ z w :=
+  isMaximalMonotoneOp_iff_regularCoderiv hc hne
+
 end Inner

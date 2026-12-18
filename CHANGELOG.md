@@ -13,6 +13,9 @@ All notable changes to this library are recorded here. The format follows
 
 ### Added
 
+- Hypomonotonicity and the regular coderivative criterion for maximal monotonicity
+  on nonempty closed graphs (Mordukhovich 2018, Def. 5.1 and Thm. 5.2).
+
 - `VariationalAnalysisTest`, a test library run by `lake test`: it restates the main results
   with their hypotheses written out, so that a change to one of these statements is noticed,
   and it compiles the example of the README.

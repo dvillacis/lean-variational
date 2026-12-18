@@ -175,8 +175,15 @@ result below has its singular counterpart (`singular…`).
 
 | # | Statement | Status |
 |---|---|---|
-| 5.1–5.9 | Hypomonotonicity; coderivative criteria for global maximal monotonicity | ☐ |
+| 5.1 | Global, semilocal and local hypomonotonicity | ✓ |
+| 5.2 | Regular coderivative criterion under global hypomonotonicity | ✓ |
+| 5.3–5.9 | Further criteria for global maximal monotonicity | ☐ |
 | 5.10–5.17 | Strong local maximal monotonicity; strong metric regularity | ☐ |
+
+Def. 5.1: `IsHypomonotoneOp` (`isHypomonotoneOp_iff` for the shift characterization),
+`IsSemilocallyHypomonotoneAt`, `IsSemilocallyHypomonotoneOn`, `IsLocallyHypomonotoneAt`.
+Thm. 5.2: `isMaximalMonotoneOp_iff_regularCoderiv` for nonempty closed graphs
+(see [ERRATA.md](ERRATA.md)).
 
 ## Chapter 6. Nondifferentiable and bilevel optimization
 

@@ -7,6 +7,7 @@ import VariationalAnalysis.Coderivative.BinaryOperation
 import VariationalAnalysis.Coderivative.ChainRule
 import VariationalAnalysis.Coderivative.CompositeField
 import VariationalAnalysis.Coderivative.Implicit
+import VariationalAnalysis.Coderivative.Monotone
 import VariationalAnalysis.Coderivative.SecondOrder
 import VariationalAnalysis.Coderivative.Smooth
 import VariationalAnalysis.Coderivative.SumRule
