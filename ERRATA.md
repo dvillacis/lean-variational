@@ -20,6 +20,7 @@ B. S. Mordukhovich, *Variational Analysis and Applications*, Springer, 2018.
 | Thm. 4.1(i) | Under μ-inner semicontinuity, (4.5) also needs `μ` lower semicontinuous at `x̄` (counterexample in `Subdifferential/Marginal`). With the book's inner semicontinuity, the proof uses that the infimum is attained near `x̄`. | `singularSubdiff_marginal_subset`, `subdiff_marginal_subset_of_innerSemicontinuousAt` |
 | Cor. 4.8 | Sign error in the second quotient formula: `− ∂(φ₁(x̄)φ₂)` must be `+ ∂(−φ₁(x̄)φ₂)`. Counterexample: `f₁ = 1`, `f₂ = 1 − |x|`. | `subdiff_div_eq_add` |
 | Thm. 4.18 | Needs `U` convex; false otherwise (counterexample in `Subdifferential/MonotoneConvex`). | `antitone_iff_regularSubdiff_subset_polar` |
+| Thm. 5.2 | The proof on p. 195 uses a nonempty graph. The empty graph is closed, satisfies (5.1) and (5.2) vacuously, and admits a proper monotone extension by any single point. We assume the graph is nonempty. | `isMaximalMonotoneOp_iff_regularCoderiv` |
 | Prop. 6.13 | The inclusion `S̃ ⊆ S` can fail for the definition of `S̃` via (6.35); we use `S̃(x) = {y ∈ S(x) ∣ f(x, y) = f_opt(x)}`. Part (ii) assumes that the infimum in `f_opt` is attained near `x̄`. | `isLocalMinOn_valueFeasible_of_isLocalMinOn_optimisticValue`, `isLocalMinOn_optimisticValue_of_isLocalMinOn_valueFeasible` |
 
 ### Hypotheses used by the proof and made explicit
