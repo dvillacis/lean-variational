@@ -177,13 +177,37 @@ result below has its singular counterpart (`singular…`).
 |---|---|---|
 | 5.1 | Global, semilocal and local hypomonotonicity | ✓ |
 | 5.2 | Regular coderivative criterion under global hypomonotonicity | ✓ |
-| 5.3–5.9 | Further criteria for global maximal monotonicity | ☐ |
+| 5.3 | Semilocal monotonicity on convex domains | ✓ |
+| 5.4 | Regular coderivative criterion under semilocal hypomonotonicity on convex domains | ✓ |
+| 5.5 | Semilocally monotone operator with nonconvex domain and convex domain closure | ✓ |
+| 5.6 | Limiting coderivative criteria under global and semilocal hypomonotonicity | ✓ |
+| 5.7 | Remark on preservation of maximal monotonicity | Application to sums |
+| 5.8 | Coderivative positivity without hypomonotonicity | ✓ |
+| 5.9 | Coderivative criteria for strong global maximal monotonicity | ✓ |
 | 5.10–5.17 | Strong local maximal monotonicity; strong metric regularity | ☐ |
 
 Def. 5.1: `IsHypomonotoneOp` (`isHypomonotoneOp_iff` for the shift characterization),
 `IsSemilocallyHypomonotoneAt`, `IsSemilocallyHypomonotoneOn`, `IsLocallyHypomonotoneAt`.
 Thm. 5.2: `isMaximalMonotoneOp_iff_regularCoderiv` for nonempty closed graphs
 (see [ERRATA.md](ERRATA.md)).
+Lemma 5.3: `IsSemilocallyMonotoneOn.isMonotoneOp`.
+Thm. 5.4: `isMaximalMonotoneOp_iff_semilocallyHypomonotoneOn_regularCoderiv`
+for nonempty closed graphs (see [ERRATA.md](ERRATA.md)).
+Example 5.5: `negReciprocal`, in particular `negReciprocal.semilocallyMonotone`,
+`negReciprocal.inner_nonneg_of_mem_regularCoderiv` and `negReciprocal.not_isMonotoneOp`.
+Thm. 5.6: `isMaximalMonotoneOp_iff_coderiv` and
+`isMaximalMonotoneOp_iff_semilocallyHypomonotoneOn_coderiv` for nonempty closed graphs
+(see [ERRATA.md](ERRATA.md)).
+Remark 5.7 suggests using coderivative calculus without stating a specific theorem.
+`IsMaximalMonotoneOp.add` applies Thms. 3.9(ii) and 5.6 to a pointwise sum with nonempty
+closed graph, locally bounded decompositions and qualification (3.22).
+Example 5.8: `affineStrip.mem_coderiv_iff`, `affineStrip.coderiv_eq_regularCoderiv`,
+`affineStrip.not_semilocallyHypomonotoneOn` and `affineStrip.not_isMonotoneOp`.
+Cor. 5.9: `isStronglyMaximalMonotoneOp_iff_subIdOp`,
+`isStronglyMaximalMonotoneOp_iff_regularCoderiv`, `isStronglyMaximalMonotoneOp_iff_coderiv`,
+`isStronglyMaximalMonotoneOp_iff_semilocallyHypomonotoneOn_regularCoderiv` and
+`isStronglyMaximalMonotoneOp_iff_semilocallyHypomonotoneOn_coderiv`. The coderivative
+criteria assume a nonempty closed graph (see [ERRATA.md](ERRATA.md)).
 
 ## Chapter 6. Nondifferentiable and bilevel optimization
 
