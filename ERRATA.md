@@ -2,8 +2,9 @@
 
 Places where the formalized statement differs from the printed one, or where a printed proof
 needed a repair. Each entry names the Lean declaration that holds the corrected statement;
-`ROADMAP.md` has the full list of statements. The counterexamples are described in the module
-or declaration docstrings of the files named; they are not themselves formalized.
+`ROADMAP.md` has the full list of statements. The cited modules describe the counterexamples.
+The empty-graph counterexample for Chapter 5 is also checked in
+[`VariationalAnalysisTest/Statements.lean`](VariationalAnalysisTest/Statements.lean).
 
 ## [Mordukhovich 2018]
 
@@ -20,7 +21,7 @@ B. S. Mordukhovich, *Variational Analysis and Applications*, Springer, 2018.
 | Thm. 4.1(i) | Under μ-inner semicontinuity, (4.5) also needs `μ` lower semicontinuous at `x̄` (counterexample in `Subdifferential/Marginal`). With the book's inner semicontinuity, the proof uses that the infimum is attained near `x̄`. | `singularSubdiff_marginal_subset`, `subdiff_marginal_subset_of_innerSemicontinuousAt` |
 | Cor. 4.8 | Sign error in the second quotient formula: `− ∂(φ₁(x̄)φ₂)` must be `+ ∂(−φ₁(x̄)φ₂)`. Counterexample: `f₁ = 1`, `f₂ = 1 − |x|`. | `subdiff_div_eq_add` |
 | Thm. 4.18 | Needs `U` convex; false otherwise (counterexample in `Subdifferential/MonotoneConvex`). | `antitone_iff_regularSubdiff_subset_polar` |
-| Thms. 5.2, 5.4 and 5.6 | All three require a nonempty graph, as used on p. 195. The empty graph is closed, has convex domain, satisfies (5.1), (5.2) and (5.11) vacuously, and admits a proper monotone extension by any single point. | `isMaximalMonotoneOp_iff_regularCoderiv`, `isMaximalMonotoneOp_iff_semilocallyHypomonotoneOn_regularCoderiv`, `isMaximalMonotoneOp_iff_coderiv`, `isMaximalMonotoneOp_iff_semilocallyHypomonotoneOn_coderiv` |
+| Thms. 5.2, 5.4 and 5.6, Cor. 5.9 | Assume `(graph T).Nonempty` alongside closedness. The proof of Thm. 5.2 uses a graph point on p. 195. For `T(x) = ∅`, the graph is closed and the domain is convex. Both hypomonotonicity conditions and all coderivative bounds hold vacuously, yet the graph is not maximal since one can add the origin. | `IsMaximalMonotoneOp.graph_nonempty` and the [Chapter 5 criteria](ROADMAP.md#chapter-5-coderivatives-of-maximal-monotone-operators) |
 | Prop. 6.13 | The inclusion `S̃ ⊆ S` can fail for the definition of `S̃` via (6.35); we use `S̃(x) = {y ∈ S(x) ∣ f(x, y) = f_opt(x)}`. Part (ii) assumes that the infimum in `f_opt` is attained near `x̄`. | `isLocalMinOn_valueFeasible_of_isLocalMinOn_optimisticValue`, `isLocalMinOn_optimisticValue_of_isLocalMinOn_valueFeasible` |
 
 ### Hypotheses used by the proof and made explicit

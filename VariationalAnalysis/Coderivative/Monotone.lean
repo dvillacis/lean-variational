@@ -3,6 +3,7 @@ Copyright (c) 2026 David Villacís. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: David Villacís
 -/
+import VariationalAnalysis.Coderivative.Smooth
 import VariationalAnalysis.Coderivative.SumRule
 import VariationalAnalysis.SCD.Minty
 import VariationalAnalysis.SecondOrder.Basic
@@ -13,6 +14,10 @@ import VariationalAnalysis.Subdifferential.MeanValueIneq
 
 [Mordukhovich 2018, §5.1.1, p. 192]. For the necessity in Theorem 5.2 we use Minty's
 parametrization at a perturbation in the direction `z - w` and complete the square.
+
+Theorems 5.2, 5.4, 5.6 and Corollary 5.9 require a nonempty graph. Maximality
+implies this by `IsMaximalMonotoneOp.graph_nonempty`, but all the coderivative bounds
+hold vacuously on the empty graph.
 
 For sufficiency we apply the mean value inequality to scalarizations of `s • x - y` in
 coordinates `s • x + y`, with `s = r + 1`. The bound gives both full range and nonexpansiveness
@@ -31,6 +36,12 @@ inner product using `coderiv_eq_outerLimit`.
 
 As an application of Remark 5.7, `IsMaximalMonotoneOp.add` combines Theorem 5.6
 with the coderivative sum rule of Theorem 3.9(ii).
+
+Example 5.8 (`affineStrip`) shows why the coderivative criteria need hypomonotonicity
+even when the graph is convex and the domain is the whole line.
+
+Corollary 5.9 applies Theorem 5.6 to `T - κI`. We pass the quadratic lower bound
+to the limiting coderivative directly, so only the limiting shift rule is needed.
 -/
 
 open Filter Topology Set InnerProductSpace
@@ -39,6 +50,12 @@ open scoped InnerProductSpace
 namespace VariationalAnalysis
 
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] {T : E → Set E}
+
+/-- A maximal monotone graph is nonempty. Otherwise even the origin could be added. -/
+theorem IsMaximalMonotoneOp.graph_nonempty (h : IsMaximalMonotoneOp T) :
+    (graph T).Nonempty := by
+  by_contra he
+  exact he ⟨(0, 0), h.2 0 0 fun x y hy ↦ (he ⟨(x, y), hy⟩).elim⟩
 
 /-- Inequality (5.1) for graph points in `W` [Mordukhovich 2018]. -/
 def IsHypomonotoneOpOn (T : E → Set E) (W : Set (E × E)) : Prop :=
@@ -584,11 +601,12 @@ end negReciprocal
 
 /-! ### Limiting coderivative criteria [Mordukhovich 2018, Thm. 5.6, pp. 199–200] -/
 
-/-- Positive semidefiniteness everywhere on the graph is equivalent for the regular
-and limiting coderivatives [Mordukhovich 2018, (5.2) and (5.11)]. -/
-theorem regularCoderiv_inner_nonneg_iff_coderiv :
-    (∀ x y z w : E, toDual ℝ E z ∈ regularCoderiv T x y (toDual ℝ E w) → 0 ≤ ⟪z, w⟫_ℝ) ↔
-    (∀ x y z w : E, toDual ℝ E z ∈ coderiv T x y (toDual ℝ E w) → 0 ≤ ⟪z, w⟫_ℝ) := by
+/-- The uniform lower bound of Corollary 5.9 passes to the limiting coderivative. -/
+theorem regularCoderiv_inner_ge_iff_coderiv (κ : ℝ) :
+    (∀ x y z w : E, toDual ℝ E z ∈ regularCoderiv T x y (toDual ℝ E w) →
+      κ * ‖w‖ ^ 2 ≤ ⟪z, w⟫_ℝ) ↔
+    (∀ x y z w : E, toDual ℝ E z ∈ coderiv T x y (toDual ℝ E w) →
+      κ * ‖w‖ ^ 2 ≤ ⟪z, w⟫_ℝ) := by
   refine ⟨?_, fun h x y z w hz ↦ h x y z w (regularCoderiv_subset_coderiv hz)⟩
   intro h x y z w hz
   have hp : (x, y) ∈ graph T := hz.1
@@ -597,9 +615,16 @@ theorem regularCoderiv_inner_nonneg_iff_coderiv :
   have hz' := ((toDual ℝ E).symm.continuous.tendsto _).comp hu
   have hw' := ((toDual ℝ E).symm.continuous.tendsto _).comp (tendsto_snd.comp hq)
   rw [LinearIsometryEquiv.symm_apply_apply] at hz' hw'
-  apply ge_of_tendsto (hz'.inner hw')
+  apply le_of_tendsto_of_tendsto ((hw'.norm.pow 2).const_mul κ) (hz'.inner hw')
   refine Eventually.of_forall fun k ↦ h (q k).1.1 (q k).1.2 _ _ ?_
   simpa [Function.comp_def] using hm k
+
+/-- Positive semidefiniteness everywhere on the graph is equivalent for the regular
+and limiting coderivatives [Mordukhovich 2018, (5.2) and (5.11)]. -/
+theorem regularCoderiv_inner_nonneg_iff_coderiv :
+    (∀ x y z w : E, toDual ℝ E z ∈ regularCoderiv T x y (toDual ℝ E w) → 0 ≤ ⟪z, w⟫_ℝ) ↔
+    (∀ x y z w : E, toDual ℝ E z ∈ coderiv T x y (toDual ℝ E w) → 0 ≤ ⟪z, w⟫_ℝ) := by
+  simpa using (regularCoderiv_inner_ge_iff_coderiv (T := T) 0)
 
 /-- Global limiting coderivative criterion [Mordukhovich 2018, Thm. 5.6]. -/
 theorem isMaximalMonotoneOp_iff_coderiv (hc : IsClosed (graph T))
@@ -656,7 +681,7 @@ theorem IsMaximalMonotoneOp.add (hS : IsMaximalMonotoneOp S) (hT : IsMaximalMono
   refine (isMaximalMonotoneOp_iff_coderiv hc hne).mpr
     ⟨(hS.1.add hT.1).isHypomonotoneOp, ?_⟩
   intro x y z w hz
-  obtain ⟨p, hp, hsum⟩ := mem_iUnion₂.mp (coderiv_add_subset_iUnion
+  obtain ⟨p, -, hsum⟩ := mem_iUnion₂.mp (coderiv_add_subset_iUnion
     hS.isClosed_graph hT.isClosed_graph (hb (x, y) hz.1)
     (fun s hs ↦ hq x s.1 s.2 hs.1 hs.2.1) _ hz)
   obtain ⟨u, hu, v, hv, he⟩ := Set.mem_add.mp hsum
@@ -664,10 +689,248 @@ theorem IsMaximalMonotoneOp.add (hS : IsMaximalMonotoneOp S) (hT : IsMaximalMono
   obtain ⟨b, rfl⟩ := (toDual ℝ E).surjective v
   have hab : a + b = z := (toDual ℝ E).injective (by rw [map_add, he])
   rw [← hab, inner_add_left]
-  have posS := ((isMaximalMonotoneOp_iff_coderiv hS.isClosed_graph
-    ⟨(x, p.1), hp.1⟩).mp hS).2
-  have posT := ((isMaximalMonotoneOp_iff_coderiv hT.isClosed_graph
-    ⟨(x, p.2), hp.2.1⟩).mp hT).2
+  have posS := ((isMaximalMonotoneOp_iff_coderiv hS.isClosed_graph hS.graph_nonempty).mp hS).2
+  have posT := ((isMaximalMonotoneOp_iff_coderiv hT.isClosed_graph hT.graph_nonempty).mp hT).2
   exact add_nonneg (posS x p.1 a w hu) (posT x p.2 b w hv)
+
+/-! ### Hypomonotonicity is essential [Mordukhovich 2018, Example 5.8, p. 200] -/
+
+/-- The interval-valued mapping `x ↦ ηx + [0,1]` of Example 5.8. -/
+def affineStrip (η x : ℝ) : Set ℝ := Icc (η * x) (η * x + 1)
+
+namespace affineStrip
+
+variable {η : ℝ}
+
+/-- The lower endpoint belongs to the value at every input. -/
+theorem dom_eq (η : ℝ) : dom (affineStrip η) = univ := by
+  exact eq_univ_of_forall fun x ↦ ⟨η * x, le_rfl, by linarith⟩
+
+/-- The strip is closed. -/
+theorem isClosed_graph (η : ℝ) : IsClosed (graph (affineStrip η)) :=
+  (isClosed_le (continuous_const.mul continuous_fst) continuous_snd).inter
+    (isClosed_le continuous_snd ((continuous_const.mul continuous_fst).add continuous_const))
+
+/-- The graph is convex, so both coderivatives coincide. -/
+theorem convex_graph (η : ℝ) : Convex ℝ (graph (affineStrip η)) := by
+  intro p hp q hq a b ha hb hab
+  change η * p.1 ≤ p.2 ∧ p.2 ≤ η * p.1 + 1 at hp
+  change η * q.1 ≤ q.2 ∧ q.2 ≤ η * q.1 + 1 at hq
+  change η * (a * p.1 + b * q.1) ≤ a * p.2 + b * q.2 ∧
+    a * p.2 + b * q.2 ≤ η * (a * p.1 + b * q.1) + 1
+  constructor
+  · linear_combination a * hp.1 + b * hq.1
+  · linear_combination a * hp.2 + b * hq.2 + hab
+
+/-- The regular and limiting coderivatives agree on the strip. -/
+theorem coderiv_eq_regularCoderiv (η x y : ℝ) (w : StrongDual ℝ ℝ) :
+    coderiv (affineStrip η) x y w = regularCoderiv (affineStrip η) x y w :=
+  coderiv_eq_regularCoderiv_of_convex (convex_graph η) w
+
+/-- The only possible output is `ηw`. Positive inputs require the lower edge,
+negative inputs the upper edge, and zero is allowed everywhere on the strip. -/
+theorem mem_coderiv_iff {x y z w : ℝ} :
+    toDual ℝ ℝ z ∈ coderiv (affineStrip η) x y (toDual ℝ ℝ w) ↔
+      y ∈ affineStrip η x ∧ z = η * w ∧
+        (w = 0 ∨ (0 < w ∧ y = η * x) ∨ (w < 0 ∧ y = η * x + 1)) := by
+  by_cases hy : y ∈ affineStrip η x
+  · rw [mem_coderiv_of_convex (convex_graph η) hy, and_iff_right hy]
+    simp only [toDual_apply_apply, Real.inner_apply]
+    change η * x ≤ y ∧ y ≤ η * x + 1 at hy
+    constructor
+    · intro h
+      have hz : z = η * w := by
+        have h₁ := h (x + 1) (y + η) ⟨by linarith, by linarith⟩
+        have h₂ := h (x - 1) (y - η) ⟨by linarith, by linarith⟩
+        linarith
+      refine ⟨hz, ?_⟩
+      rcases lt_trichotomy w 0 with hw | hw | hw
+      · right; right
+        refine ⟨hw, hy.2.antisymm ?_⟩
+        have H := h x (η * x + 1) ⟨by linarith, le_rfl⟩
+        exact le_of_mul_le_mul_left (by linarith) (neg_pos.mpr hw)
+      · exact Or.inl hw
+      · right; left
+        refine ⟨hw, le_antisymm ?_ hy.1⟩
+        have H := h x (η * x) ⟨le_rfl, by linarith⟩
+        exact le_of_mul_le_mul_left (by linarith) hw
+    · rintro ⟨rfl, hw⟩ a b ⟨hl, hu⟩
+      rcases hw with rfl | ⟨hw, rfl⟩ | ⟨hw, rfl⟩
+      · simp
+      · linarith [mul_le_mul_of_nonneg_left hl hw.le]
+      · linarith [mul_le_mul_of_nonpos_left hu hw.le]
+  · exact iff_of_false (fun h ↦ hy h.1) (fun h ↦ hy h.1)
+
+/-- The limiting coderivative satisfies (5.11) for nonnegative slope. -/
+theorem inner_nonneg_of_mem_coderiv (hη : 0 ≤ η) (x y z w : ℝ)
+    (hz : toDual ℝ ℝ z ∈ coderiv (affineStrip η) x y (toDual ℝ ℝ w)) :
+    0 ≤ ⟪z, w⟫_ℝ := by
+  rw [Real.inner_apply, (mem_coderiv_iff.mp hz).2.1, mul_assoc, ← sq]
+  positivity
+
+/-- Even around zero, opposite edges violate every hypomonotonicity bound. -/
+theorem not_semilocallyHypomonotoneOn (η : ℝ) :
+    ¬ IsSemilocallyHypomonotoneOn (affineStrip η) univ := by
+  intro h
+  obtain ⟨U, hU, r, _, hr⟩ := h 0 ⟨trivial, by simp [dom_eq]⟩
+  have ht : ∀ᶠ t : ℝ in 𝓝[>] 0, (η + r) * t < 1 :=
+    ((continuous_const.mul continuous_id).continuousWithinAt).eventually
+      (gt_mem_nhds (by simp))
+  have hu : ∀ᶠ t in 𝓝[>] (0 : ℝ), t ∈ U ∧ 0 < t := by
+    filter_upwards [mem_nhdsWithin_of_mem_nhds hU, self_mem_nhdsWithin] with t h₁ h₂
+    exact ⟨h₁, h₂⟩
+  obtain ⟨t, hlt, hmem, hp⟩ := (ht.and hu).exists
+  have H := hr (t, η * t) ⟨⟨le_rfl, by linarith⟩, hmem, trivial⟩
+    (0, 1) ⟨by simp [mem_graph_iff, affineStrip], mem_of_mem_nhds hU, trivial⟩
+  simp only [sub_zero, Real.norm_eq_abs, sq_abs, Real.inner_apply] at H
+  exact (mul_lt_mul_of_pos_right hlt hp).not_ge (by linarith)
+
+/-- Failure of semilocal hypomonotonicity rules out global hypomonotonicity. -/
+theorem not_isHypomonotoneOp (η : ℝ) : ¬ IsHypomonotoneOp (affineStrip η) :=
+  fun h ↦ not_semilocallyHypomonotoneOn η (h.isSemilocallyHypomonotoneOn _)
+
+/-- In particular, the strip is not monotone. -/
+theorem not_isMonotoneOp (η : ℝ) : ¬ IsMonotoneOp (affineStrip η) :=
+  fun h ↦ not_isHypomonotoneOp η h.isHypomonotoneOp
+
+end affineStrip
+
+/-! ### Strong global maximal monotonicity [Mordukhovich 2018, Cor. 5.9, p. 201] -/
+
+/-- The shifted operator `T - κI`. -/
+def subIdOp (T : E → Set E) (κ : ℝ) (x : E) : Set E :=
+  (fun y ↦ (-κ) • x + y) '' T x
+
+/-- Strong global maximal monotonicity with modulus `κ` [Mordukhovich 2018, p. 201]. -/
+def IsStronglyMaximalMonotoneOp (T : E → Set E) (κ : ℝ) : Prop :=
+  0 < κ ∧ IsMaximalMonotoneOp T ∧ IsMonotoneOp (subIdOp T κ)
+
+variable {κ : ℝ}
+
+omit [FiniteDimensional ℝ E] in
+/-- Moving the shift to the output recovers membership in the original operator. -/
+theorem mem_subIdOp_iff {x y : E} : y ∈ subIdOp T κ x ↔ y + κ • x ∈ T x := by
+  constructor
+  · rintro ⟨v, hv, rfl⟩
+    simpa [neg_smul, add_comm, add_left_comm, add_assoc] using hv
+  · exact fun h ↦ ⟨_, h, by rw [neg_smul]; abel⟩
+
+omit [FiniteDimensional ℝ E] in
+private theorem subIdOp_pair (x y u v : E) (κ : ℝ) :
+    ⟪(-κ) • x + u - ((-κ) • y + v), x - y⟫_ℝ =
+      ⟪u - v, x - y⟫_ℝ - κ * ‖x - y‖ ^ 2 := by
+  rw [add_sub_add_comm, ← smul_sub, inner_add_left, real_inner_smul_left,
+    real_inner_self_eq_norm_sq]
+  ring
+
+/-- Minty's shift characterization of strong maximal monotonicity. -/
+theorem isStronglyMaximalMonotoneOp_iff_subIdOp (hk : 0 < κ) :
+    IsStronglyMaximalMonotoneOp T κ ↔ IsMaximalMonotoneOp (subIdOp T κ) := by
+  constructor
+  · rintro ⟨-, hT, hs⟩
+    refine ⟨hs, fun x y hxy ↦ mem_subIdOp_iff.mpr (hT.2 _ _ ?_)⟩
+    intro u v hv
+    have H := hxy u _ ⟨v, hv, rfl⟩
+    rw [show y = (-κ) • x + (y + κ • x) by rw [neg_smul]; abel, subIdOp_pair] at H
+    exact le_trans (by positivity : 0 ≤ κ * ‖x - u‖ ^ 2) (sub_nonneg.mp H)
+  · intro hs
+    refine ⟨hk, isMaximalMonotoneOp_iff.mpr ⟨?_, ?_⟩, hs.1⟩
+    · intro x y u hu v hv
+      have H := hs.1 x y _ ⟨u, hu, rfl⟩ _ ⟨v, hv, rfl⟩
+      rw [subIdOp_pair] at H
+      exact le_trans (by positivity : 0 ≤ κ * ‖x - y‖ ^ 2) (sub_nonneg.mp H)
+    · intro u
+      have ha : 0 < κ + 1 := by positivity
+      obtain ⟨x, y, hy, he⟩ := (hs.smul (inv_pos.mpr ha)).exists_sub_mem ((κ + 1)⁻¹ • u)
+      have eq := congrArg (fun z : E ↦ (κ + 1) • z) he
+      simp only [smul_sub, smul_inv_smul₀ ha.ne', add_smul, one_smul] at eq
+      rw [mem_subIdOp_iff, eq] at hy
+      rw [show u - (κ • x + x) + κ • x = u - x by abel] at hy
+      exact ⟨x, hy⟩
+
+/-- The linear perturbation rule for the limiting coderivative of `T - κI`. -/
+theorem mem_coderiv_subIdOp_iff {x y z w : E} :
+    toDual ℝ E z ∈ coderiv (subIdOp T κ) x ((-κ) • x + y) (toDual ℝ E w) ↔
+      toDual ℝ E (z + κ • w) ∈ coderiv T x y (toDual ℝ E w) := by
+  let A := (-κ) • ContinuousLinearMap.id ℝ E
+  have he : toDual ℝ E z - (toDual ℝ E w).comp A = toDual ℝ E (z + κ • w) := by
+    apply ContinuousLinearMap.ext
+    intro u
+    change ⟪z, u⟫_ℝ - ⟪w, (-κ) • u⟫_ℝ = ⟪z + κ • w, u⟫_ℝ
+    rw [inner_add_left, real_inner_smul_left, real_inner_smul_right]
+    ring
+  rw [← he]
+  exact mem_coderiv_add_iff (F₁ := A) (D := fun _ ↦ A) (F₂ := T)
+    (Eventually.of_forall fun _ ↦ A.hasStrictFDerivAt) continuousAt_const
+
+/-- Global limiting coderivative criterion [Mordukhovich 2018, Cor. 5.9(i) ↔ (iii)]. -/
+theorem isStronglyMaximalMonotoneOp_iff_coderiv (hk : 0 < κ)
+    (hc : IsClosed (graph T)) (hne : (graph T).Nonempty) :
+    IsStronglyMaximalMonotoneOp T κ ↔ IsHypomonotoneOp T ∧
+      ∀ x y z w : E, toDual ℝ E z ∈ coderiv T x y (toDual ℝ E w) →
+        κ * ‖w‖ ^ 2 ≤ ⟪z, w⟫_ℝ := by
+  have hcs : IsClosed (graph (subIdOp T κ)) := by
+    have he : graph (subIdOp T κ) = (fun p : E × E ↦ (p.1, p.2 + κ • p.1)) ⁻¹' graph T := by
+      ext p
+      exact mem_subIdOp_iff
+    rw [he]
+    exact hc.preimage (by fun_prop)
+  have hnes : (graph (subIdOp T κ)).Nonempty := by
+    obtain ⟨⟨x, y⟩, h⟩ := hne
+    exact ⟨(x, (-κ) • x + y), y, h, rfl⟩
+  have hs := (isStronglyMaximalMonotoneOp_iff_subIdOp hk).trans
+    (isMaximalMonotoneOp_iff_coderiv hcs hnes)
+  constructor
+  · intro h
+    refine ⟨h.2.1.1.isHypomonotoneOp, fun x y z w hz ↦ ?_⟩
+    have H := (hs.mp h).2 x ((-κ) • x + y) (z - κ • w) w
+      (mem_coderiv_subIdOp_iff.mpr (by rwa [sub_add_cancel]))
+    rwa [inner_sub_left, real_inner_smul_left, real_inner_self_eq_norm_sq, sub_nonneg] at H
+  · rintro ⟨⟨r, hr, h⟩, hp⟩
+    apply hs.mpr
+    constructor
+    · refine ⟨r + κ, by positivity, ?_⟩
+      rintro ⟨x, a⟩ ⟨ha, -⟩ ⟨y, b⟩ ⟨hb, -⟩
+      obtain ⟨u, hu, rfl⟩ : a ∈ subIdOp T κ x := ha
+      obtain ⟨v, hv, rfl⟩ : b ∈ subIdOp T κ y := hb
+      have H := h (x, u) ⟨hu, trivial⟩ (y, v) ⟨hv, trivial⟩
+      dsimp only at H ⊢
+      rw [subIdOp_pair]
+      linarith
+    · intro x y z w hz
+      obtain ⟨v, _, rfl⟩ : y ∈ subIdOp T κ x := hz.1
+      have H := hp x v _ w (mem_coderiv_subIdOp_iff.mp hz)
+      rwa [inner_add_left, real_inner_smul_left, real_inner_self_eq_norm_sq,
+        le_add_iff_nonneg_left] at H
+
+/-- Global regular coderivative criterion [Mordukhovich 2018, Cor. 5.9(i) ↔ (ii)]. -/
+theorem isStronglyMaximalMonotoneOp_iff_regularCoderiv (hk : 0 < κ)
+    (hc : IsClosed (graph T)) (hne : (graph T).Nonempty) :
+    IsStronglyMaximalMonotoneOp T κ ↔ IsHypomonotoneOp T ∧
+      ∀ x y z w : E, toDual ℝ E z ∈ regularCoderiv T x y (toDual ℝ E w) →
+        κ * ‖w‖ ^ 2 ≤ ⟪z, w⟫_ℝ := by
+  rw [isStronglyMaximalMonotoneOp_iff_coderiv hk hc hne, regularCoderiv_inner_ge_iff_coderiv]
+
+/-- Semilocal limiting coderivative criterion on a convex domain [Mordukhovich 2018, Cor. 5.9]. -/
+theorem isStronglyMaximalMonotoneOp_iff_semilocallyHypomonotoneOn_coderiv
+    (hk : 0 < κ) (hc : IsClosed (graph T)) (hne : (graph T).Nonempty) (hd : Convex ℝ (dom T)) :
+    IsStronglyMaximalMonotoneOp T κ ↔ IsSemilocallyHypomonotoneOn T univ ∧
+      ∀ x y z w : E, toDual ℝ E z ∈ coderiv T x y (toDual ℝ E w) →
+        κ * ‖w‖ ^ 2 ≤ ⟪z, w⟫_ℝ := by
+  rw [isStronglyMaximalMonotoneOp_iff_coderiv hk hc hne]
+  refine ⟨fun ⟨h, hp⟩ ↦ ⟨h.isSemilocallyHypomonotoneOn _, hp⟩, ?_⟩
+  rintro ⟨h, hp⟩
+  have hm := (isMaximalMonotoneOp_iff_semilocallyHypomonotoneOn_coderiv hc hne hd).mpr
+    ⟨h, fun x y z w hz ↦ le_trans (by positivity) (hp x y z w hz)⟩
+  exact ⟨hm.1.isHypomonotoneOp, hp⟩
+
+/-- Semilocal regular coderivative criterion on a convex domain [Mordukhovich 2018, Cor. 5.9]. -/
+theorem isStronglyMaximalMonotoneOp_iff_semilocallyHypomonotoneOn_regularCoderiv
+    (hk : 0 < κ) (hc : IsClosed (graph T)) (hne : (graph T).Nonempty) (hd : Convex ℝ (dom T)) :
+    IsStronglyMaximalMonotoneOp T κ ↔ IsSemilocallyHypomonotoneOn T univ ∧
+      ∀ x y z w : E, toDual ℝ E z ∈ regularCoderiv T x y (toDual ℝ E w) →
+        κ * ‖w‖ ^ 2 ≤ ⟪z, w⟫_ℝ := by
+  rw [isStronglyMaximalMonotoneOp_iff_semilocallyHypomonotoneOn_coderiv hk hc hne hd,
+    regularCoderiv_inner_ge_iff_coderiv]
 
 end VariationalAnalysis
