@@ -3,7 +3,9 @@ Copyright (c) 2026 David Villacís. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: David Villacís
 -/
+import VariationalAnalysis.Coderivative.SumRule
 import VariationalAnalysis.SCD.Minty
+import VariationalAnalysis.SecondOrder.Basic
 import VariationalAnalysis.Subdifferential.MeanValueIneq
 
 /-!
@@ -15,6 +17,20 @@ parametrization at a perturbation in the direction `z - w` and complete the squa
 For sufficiency we apply the mean value inequality to scalarizations of `s • x - y` in
 coordinates `s • x + y`, with `s = r + 1`. The bound gives both full range and nonexpansiveness
 of this reflected map. Expanding squared norms then yields monotonicity at this single shift.
+
+For Lemma 5.3 we subdivide the segment between two domain points and propagate the
+monotonicity inequality along it. In Theorem 5.4 we apply the reflected argument
+on a closed ball, choosing the shift for each pair so the mean value argument only
+uses normals at interior inputs. Lemma 5.3 then gives global monotonicity.
+
+Example 5.5 (`negReciprocal`) shows that convexity of the closure of the domain
+does not suffice in either Lemma 5.3 or Theorem 5.4.
+
+Theorem 5.6 follows from Theorems 5.2 and 5.4 by passing to the limit in the
+inner product using `coderiv_eq_outerLimit`.
+
+As an application of Remark 5.7, `IsMaximalMonotoneOp.add` combines Theorem 5.6
+with the coderivative sum rule of Theorem 3.9(ii).
 -/
 
 open Filter Topology Set InnerProductSpace
@@ -139,16 +155,17 @@ theorem IsMaximalMonotoneOp.inner_nonneg_of_mem_regularCoderiv (hT : IsMaximalMo
 
 /-- Apply the mean value inequality to a linear functional in graph coordinates `A`,
 extended by infinity off their range, as in (5.4)–(5.6). -/
-private theorem graph_scalar_bound (A : (E × E) →L[ℝ] E) (L : StrongDual ℝ (E × E))
-    (ha : IsClosedEmbedding (fun p : graph T ↦ A p.val)) (C : ℝ)
-    (hn : ∀ p ∈ graph T, ∀ v : StrongDual ℝ E,
-      v.comp A - L ∈ regularNormalCone (graph T) p → ‖v‖ ≤ C)
-    (p : graph T) (b : E) :
-    ∃ q : graph T, A q.val = b ∧ L q.val - L p.val ≤ C * ‖b - A p.val‖ := by
+private theorem graph_scalar_bound {S : Set (E × E)}
+    (A : (E × E) →L[ℝ] E) (L : StrongDual ℝ (E × E))
+    (ha : IsClosedEmbedding (fun p : S ↦ A p.val)) (C : ℝ)
+    {V : Set E} (ho : IsOpen V) (hn : ∀ p ∈ S, A p ∈ V → ∀ v : StrongDual ℝ E,
+      v.comp A - L ∈ regularNormalCone S p → ‖v‖ ≤ C)
+    (p : S) (b : E) (hseg : segment ℝ (A p.val) b ⊆ V) :
+    ∃ q : S, A q.val = b ∧ L q.val - L p.val ≤ C * ‖b - A p.val‖ := by
   classical
-  let f : graph T → E := fun q ↦ A q.val
+  let f : S → E := fun q ↦ A q.val
   let φ : E → EReal := fun y ↦ if h : y ∈ range f then ↑(L h.choose.val) else ⊤
-  have he (q : graph T) : φ (A q.val) = ↑(L q.val) := by
+  have he (q : S) : φ (A q.val) = ↑(L q.val) := by
     have h : A q.val ∈ range f := ⟨q, rfl⟩
     unfold φ
     rw [dif_pos h, show h.choose = q from ha.injective h.choose_spec]
@@ -157,7 +174,7 @@ private theorem graph_scalar_bound (A : (E × E) →L[ℝ] E) (L : StrongDual �
     intro c
     by_cases hc : c = ⊤
     · simp [hc]
-    have eq : φ ⁻¹' Iic c = f '' {q : graph T | (L q.val : EReal) ≤ c} := by
+    have eq : φ ⁻¹' Iic c = f '' {q : S | (L q.val : EReal) ≤ c} := by
       ext y
       change φ y ≤ c ↔ _
       constructor
@@ -173,12 +190,13 @@ private theorem graph_scalar_bound (A : (E × E) →L[ℝ] E) (L : StrongDual �
     exact ha.isClosedMap _ (isClosed_le
       (continuous_coe_real_ereal.comp (L.continuous.comp continuous_subtype_val)) continuous_const)
   have hb (y : E) : φ y ≠ ⊥ := by unfold φ; split <;> simp
-  obtain ⟨_, _, x, v, -, hv, H⟩ := mean_value_ineq (b := b) (he p)
+  obtain ⟨c, hc, x, v, hx, hv, H⟩ := mean_value_ineq (b := b) (he p)
     (fun _ _ ↦ Eventually.of_forall hl) (fun y _ ↦ hb y)
   have bound : φ b - ↑(L p.val) ≤ ↑(C * ‖b - A p.val‖) := by
     by_contra! h
     obtain ⟨M, hM, hM'⟩ := EReal.lt_iff_exists_real_btwn.mp h
-    obtain ⟨k, hk⟩ := (H M hM').exists
+    have hV := (tendsto_funNhds_iff.mp hx).1.eventually (ho.mem_nhds (hseg hc))
+    obtain ⟨k, hk, hkV⟩ := ((H M hM').and hV).exists
     obtain ⟨r, hr, -⟩ := hv k
     have hx : x k ∈ range f := by
       by_contra h'
@@ -189,11 +207,11 @@ private theorem graph_scalar_bound (A : (E × E) →L[ℝ] E) (L : StrongDual �
     rw [← hq] at hvq
     obtain ⟨ψ, hd, heq, hle⟩ := (mem_regularSubdiff_iff_exists_support (he q)).mp hvq
     have hnorm : ‖v k‖ ≤ C := by
-      apply hn q.val q.property
+      apply hn q.val q.property (hq.symm ▸ hkV)
       rw [mem_regularNormalCone_iff_exists_localMax q.property]
       refine ⟨fun u ↦ ψ (A u) - L u, (hd.comp q.val A.hasFDerivAt).sub L.hasFDerivAt, ?_⟩
       filter_upwards [self_mem_nhdsWithin,
-        (A.continuous.continuousWithinAt (x := q.val) (s := graph T)).eventually hle]
+        (A.continuous.continuousWithinAt (x := q.val) (s := S)).eventually hle]
         with u hu hψ
       change ψ (A u) - L u ≤ ψ (A q.val) - L q.val
       rw [heq, sub_self, sub_nonpos]
@@ -214,38 +232,47 @@ private noncomputable def shiftSum (s : ℝ) : (E × E) →L[ℝ] E :=
 private noncomputable def shiftDiff (s : ℝ) : (E × E) →L[ℝ] E :=
   s • ContinuousLinearMap.fst ℝ E E - ContinuousLinearMap.snd ℝ E E
 
-private theorem shiftSum_embedding (hc : IsClosed (graph T)) {r : ℝ} (hr : 0 < r)
-    (h : ∀ p ∈ graph T, ∀ q ∈ graph T,
+omit [FiniteDimensional ℝ E] in
+private theorem shiftSum_lower {r s : ℝ} {a b : E} (h : -(r * ‖a‖ ^ 2) ≤ ⟪b, a⟫_ℝ) :
+    (s - r) * ‖a‖ ≤ ‖s • a + b‖ := by
+  rcases eq_or_ne a 0 with rfl | ha
+  · simp
+  apply le_of_mul_le_mul_right _ (norm_pos_iff.mpr ha)
+  apply le_trans _ (real_inner_le_norm (s • a + b) a)
+  rw [inner_add_left, real_inner_smul_left, real_inner_self_eq_norm_sq]
+  linarith
+
+private theorem shiftSum_embedding {S : Set (E × E)} (hc : IsClosed S)
+    {r s : ℝ} (hr : 0 < r) (hs : r + 1 ≤ s)
+    (h : ∀ p ∈ S, ∀ q ∈ S,
       -(r * ‖p.1 - q.1‖ ^ 2) ≤ ⟪p.2 - q.2, p.1 - q.1⟫_ℝ) :
-    IsClosedEmbedding (fun p : graph T ↦ shiftSum (r + 1) p.val) := by
-  have : IsClosed (graph T) := hc
-  suffices AntilipschitzWith ⟨r + 2, by positivity⟩
-      (fun p : graph T ↦ shiftSum (r + 1) p.val) from
-    this.isClosedEmbedding ((shiftSum (E := E) (r + 1)).uniformContinuous.comp
+    IsClosedEmbedding (fun p : S ↦ shiftSum s p.val) := by
+  have hs0 : 0 < s := by linarith
+  have : IsClosed S := hc
+  suffices AntilipschitzWith ⟨s + 1, by positivity⟩
+      (fun p : S ↦ shiftSum s p.val) from
+    this.isClosedEmbedding ((shiftSum (E := E) s).uniformContinuous.comp
       uniformContinuous_subtype_val)
   apply AntilipschitzWith.of_le_mul_dist
   intro p q
   rw [Subtype.dist_eq, dist_eq_norm, dist_eq_norm, ← map_sub]
   let a := p.val.1 - q.val.1
   let b := p.val.2 - q.val.2
-  let d := (r + 1) • a + b
+  let d := s • a + b
   have ha : ‖a‖ ≤ ‖d‖ := by
-    apply norm_le_of_sq_le_inner
-    dsimp only [d]
-    rw [real_inner_comm, inner_add_left, real_inner_smul_left, real_inner_self_eq_norm_sq]
-    have H : -(r * ‖a‖ ^ 2) ≤ ⟪b, a⟫_ℝ := h _ p.property _ q.property
-    linarith
-  change max ‖a‖ ‖b‖ ≤ (r + 2) * ‖d‖
-  have hb := norm_sub_le d ((r + 1) • a)
-  rw [show d - (r + 1) • a = b by unfold d; abel, norm_smul, Real.norm_eq_abs,
-    abs_of_pos (by positivity : 0 < r + 1)] at hb
+    have H := shiftSum_lower (s := s) (h _ p.property _ q.property)
+    exact le_trans (le_mul_of_one_le_left (norm_nonneg _) (by linarith : 1 ≤ s - r)) H
+  change max ‖a‖ ‖b‖ ≤ (s + 1) * ‖d‖
+  have hb := norm_sub_le d (s • a)
+  rw [show d - s • a = b by unfold d; abel, norm_smul, Real.norm_eq_abs,
+    abs_of_pos (by positivity : 0 < s)] at hb
   exact max_le (by nlinarith [norm_nonneg d]) (by nlinarith)
 
 /-- In reflected coordinates (5.2) bounds each scalar subgradient by the norm
 of the scalarizing vector. -/
 private theorem reflected_bound {s : ℝ} (hs : 0 < s)
     (hpos : ∀ x y z w : E, toDual ℝ E z ∈ regularCoderiv T x y (toDual ℝ E w) →
-      0 ≤ ⟪z, w⟫_ℝ) (z : E) (p : E × E) (_hp : p ∈ graph T) (v : StrongDual ℝ E)
+      0 ≤ ⟪z, w⟫_ℝ) (z : E) (p : E × E) (v : StrongDual ℝ E)
     (hv : v.comp (shiftSum s) - (toDual ℝ E z).comp (shiftDiff s) ∈
       regularNormalCone (graph T) p) : ‖v‖ ≤ ‖z‖ := by
   obtain ⟨w, rfl⟩ := (toDual ℝ E).surjective v
@@ -267,6 +294,35 @@ private theorem reflected_bound {s : ℝ} (hs : 0 < s)
   have := nonneg_of_mul_nonneg_right h hs
   nlinarith [norm_nonneg z]
 
+private theorem reflected_pair {S : Set (E × E)} {s : ℝ} (hs : 0 < s)
+    (ha : IsClosedEmbedding (fun p : S ↦ shiftSum s p.val))
+    (hpos : ∀ x y z w : E, toDual ℝ E z ∈ regularCoderiv T x y (toDual ℝ E w) →
+      0 ≤ ⟪z, w⟫_ℝ) {V : Set E} (ho : IsOpen V)
+    (heq : ∀ u ∈ S, shiftSum s u ∈ V → S =ᶠ[𝓝 u] graph T)
+    (p q : S) (hseg : segment ℝ (shiftSum s p.val) (shiftSum s q.val) ⊆ V) :
+    0 ≤ ⟪q.val.2 - p.val.2, q.val.1 - p.val.1⟫_ℝ := by
+  let z := shiftDiff s q.val - shiftDiff s p.val
+  obtain ⟨q', he, hb⟩ := graph_scalar_bound (shiftSum s)
+    ((toDual ℝ E z).comp (shiftDiff s)) ha ‖z‖ ho (fun u hu hV v hv ↦
+      reflected_bound hs hpos z u v
+        (by rwa [← regularNormalCone_congr (heq u hu hV)])) p _ hseg
+  have hq : q' = q := ha.injective he
+  subst q'
+  change ⟪z, shiftDiff s q.val⟫_ℝ - ⟪z, shiftDiff s p.val⟫_ℝ ≤ _ at hb
+  rw [← inner_sub_right, show shiftDiff s q.val - shiftDiff s p.val = z from rfl,
+    real_inner_self_eq_norm_sq] at hb
+  have hz : ‖z‖ ≤ ‖shiftSum s q.val - shiftSum s p.val‖ := by
+    nlinarith [norm_nonneg z, norm_nonneg (shiftSum s q.val - shiftSum s p.val)]
+  have H := pow_le_pow_left₀ (norm_nonneg _) hz 2
+  unfold z at H
+  rw [← map_sub, ← map_sub] at H
+  let a := q.val.1 - p.val.1
+  let b := q.val.2 - p.val.2
+  change ‖s • a - b‖ ^ 2 ≤ ‖s • a + b‖ ^ 2 at H
+  rw [norm_sub_sq_real, norm_add_sq_real, real_inner_smul_left, real_inner_comm] at H
+  apply nonneg_of_mul_nonneg_right _ hs
+  linarith
+
 /-- Sufficiency in [Mordukhovich 2018, Thm. 5.2]. The nonempty graph assumption
 is used on p. 195 and is necessary since (5.2) holds vacuously for the empty graph. -/
 theorem IsHypomonotoneOp.isMaximalMonotoneOp (hT : IsHypomonotoneOp T)
@@ -276,32 +332,17 @@ theorem IsHypomonotoneOp.isMaximalMonotoneOp (hT : IsHypomonotoneOp T)
   obtain ⟨r, hr, h⟩ := hT
   let s := r + 1
   have hs : 0 < s := by unfold s; positivity
-  have ha := shiftSum_embedding hc hr (fun p hp q hq ↦ h p ⟨hp, trivial⟩ q ⟨hq, trivial⟩)
-  have bound (z : E) := graph_scalar_bound (T := T) (shiftSum s)
-    ((toDual ℝ E z).comp (shiftDiff s)) ha ‖z‖ (reflected_bound hs hpos z)
+  have ha := shiftSum_embedding hc hr (s := s) le_rfl
+    (fun p hp q hq ↦ h p ⟨hp, trivial⟩ q ⟨hq, trivial⟩)
   constructor
   · intro x u y hy v hv
-    let p : graph T := ⟨(u, v), hv⟩
-    let q : graph T := ⟨(x, y), hy⟩
-    let z := shiftDiff s q.val - shiftDiff s p.val
-    obtain ⟨q', he, hb⟩ := bound z p (shiftSum s q.val)
-    have hq : q' = q := ha.injective he
-    subst q'
-    change ⟪z, shiftDiff s q.val⟫_ℝ - ⟪z, shiftDiff s p.val⟫_ℝ ≤ _ at hb
-    rw [← inner_sub_right, show shiftDiff s q.val - shiftDiff s p.val = z from rfl,
-      real_inner_self_eq_norm_sq] at hb
-    have hz : ‖z‖ ≤ ‖shiftSum s q.val - shiftSum s p.val‖ := by
-      nlinarith [norm_nonneg z, norm_nonneg (shiftSum s q.val - shiftSum s p.val)]
-    have H := pow_le_pow_left₀ (norm_nonneg _) hz 2
-    unfold z at H
-    rw [← map_sub, ← map_sub] at H
-    change ‖s • (x - u) - (y - v)‖ ^ 2 ≤ ‖s • (x - u) + (y - v)‖ ^ 2 at H
-    rw [norm_sub_sq_real, norm_add_sq_real, real_inner_smul_left, real_inner_comm] at H
-    apply nonneg_of_mul_nonneg_right _ hs
-    linarith
+    exact reflected_pair hs ha hpos isOpen_univ (fun _ _ _ ↦ .rfl)
+      ⟨(u, v), hv⟩ ⟨(x, y), hy⟩ (subset_univ _)
   · intro x y hxy
     obtain ⟨p, hp⟩ := hne
-    obtain ⟨⟨⟨u, v⟩, huv⟩, he, -⟩ := bound 0 ⟨p, hp⟩ (s • x + y)
+    obtain ⟨⟨⟨u, v⟩, huv⟩, he, -⟩ := graph_scalar_bound (shiftSum s)
+      ((toDual ℝ E 0).comp (shiftDiff s)) ha ‖(0 : E)‖ isOpen_univ
+      (fun u _ _ ↦ reflected_bound hs hpos 0 u) ⟨p, hp⟩ (s • x + y) (subset_univ _)
     change s • u + v = s • x + y at he
     have hd : y - v = -(s • (x - u)) := by
       rw [smul_sub]
@@ -325,5 +366,308 @@ theorem isMaximalMonotoneOp_iff_regularCoderiv (hc : IsClosed (graph T))
         0 ≤ ⟪z, w⟫_ℝ :=
   ⟨fun h ↦ ⟨h.1.isHypomonotoneOp, fun _ _ _ _ hz ↦ h.inner_nonneg_of_mem_regularCoderiv hz⟩,
     fun ⟨h, hp⟩ ↦ h.isMaximalMonotoneOp hc hne hp⟩
+
+/-! ### Semilocal monotonicity on convex domains -/
+
+/-- Semilocal monotonicity on `s` [Mordukhovich 2018, (5.9)]. The neighborhood
+restricts the inputs only, and the inequality holds for all values at these inputs. -/
+def IsSemilocallyMonotoneOn (T : E → Set E) (s : Set E) : Prop :=
+  ∀ x ∈ s ∩ dom T, ∃ U ∈ 𝓝 x, ∀ a ∈ U, ∀ b ∈ U, ∀ u ∈ T a, ∀ v ∈ T b,
+    0 ≤ ⟪u - v, a - b⟫_ℝ
+
+omit [FiniteDimensional ℝ E] in
+/-- Semilocal monotonicity implies global monotonicity when the domain is convex
+[Mordukhovich 2018, Lemma 5.3, p. 196]. -/
+theorem IsSemilocallyMonotoneOn.isMonotoneOp (h : IsSemilocallyMonotoneOn T univ)
+    (hc : Convex ℝ (dom T)) : IsMonotoneOp T := by
+  intro b a v hv u hu
+  let f : unitInterval → E := fun t ↦ AffineMap.lineMap a b (t : ℝ)
+  have hf : Continuous f := by
+    unfold f
+    simp_rw [AffineMap.lineMap_apply_module']
+    fun_prop
+  have hd (t : unitInterval) : f t ∈ dom T := hc.lineMap_mem ⟨u, hu⟩ ⟨v, hv⟩ t.property
+  choose U hU hm using fun t ↦ h (f t) ⟨trivial, hd t⟩
+  obtain ⟨t, ht, hmono, ⟨m, hend⟩, hcover⟩ :=
+    exists_monotone_Icc_subset_open_cover_unitInterval
+      (c := fun i ↦ f ⁻¹' interior (U i)) (fun i ↦ isOpen_interior.preimage hf)
+      (fun i _ ↦ mem_iUnion.mpr ⟨i, mem_interior_iff_mem_nhds.mpr (hU i)⟩)
+  -- Subdivision points may repeat. At parameter zero we must keep the prescribed value u.
+  have step (n : ℕ) (hn : 0 < t n) (w : E) (hw : w ∈ T (f (t n))) :
+      0 ≤ ⟪w - u, b - a⟫_ℝ := by
+    induction n generalizing w with
+    | zero => exact (lt_irrefl _ (ht ▸ hn)).elim
+    | succ n ih =>
+      have hle := hmono (Nat.le_succ n)
+      rcases hle.eq_or_lt with he | hlt
+      · rw [← he] at hn hw
+        exact ih hn w hw
+      obtain ⟨z, hz, hz'⟩ : ∃ z ∈ T (f (t n)), 0 ≤ ⟪z - u, b - a⟫_ℝ := by
+        rcases (show 0 ≤ t n from (t n).property.1).eq_or_lt with he | hp
+        · rw [← he]
+          exact ⟨u, by simpa [f] using hu, by simp⟩
+        obtain ⟨z, hz⟩ := hd (t n)
+        exact ⟨z, hz, ih hp z hz⟩
+      obtain ⟨i, hi⟩ := hcover n
+      have H := hm i _ (interior_subset (hi (right_mem_Icc.mpr hle)))
+        _ (interior_subset (hi (left_mem_Icc.mpr hle))) w hw z hz
+      have he : f (t (n + 1)) - f (t n) = ((t (n + 1) : ℝ) - t n) • (b - a) := by
+        simp only [f, AffineMap.lineMap_apply_module', add_sub_add_right_eq_sub, sub_smul]
+      rw [he, real_inner_smul_right] at H
+      rw [← sub_add_sub_cancel w z u, inner_add_left]
+      exact add_nonneg (nonneg_of_mul_nonneg_right H (sub_pos.mpr hlt)) hz'
+  have H := step m
+  rw [hend m le_rfl] at H
+  exact H zero_lt_one v (by simpa [f] using hv)
+
+open Metric in
+/-- The local step of [Mordukhovich 2018, Thm. 5.4]. A sufficiently large shift keeps
+the segment in the region where restricting the graph does not change its normals. -/
+theorem IsSemilocallyHypomonotoneOn.isSemilocallyMonotoneOn
+    (hT : IsSemilocallyHypomonotoneOn T univ) (hc : IsClosed (graph T))
+    (hpos : ∀ x y z w : E, toDual ℝ E z ∈ regularCoderiv T x y (toDual ℝ E w) →
+      0 ≤ ⟪z, w⟫_ℝ) : IsSemilocallyMonotoneOn T univ := by
+  intro x hx
+  obtain ⟨U, hU, r, hr, h⟩ := hT x hx
+  obtain ⟨δ, hd, hδ⟩ := nhds_basis_closedBall.mem_iff.mp hU
+  obtain ⟨y, hy⟩ := hx.2
+  let S := graph T ∩ Prod.fst ⁻¹' closedBall x δ
+  have hS : IsClosed S := hc.inter (isClosed_closedBall.preimage continuous_fst)
+  have hypo (p : E × E) (hp : p ∈ S) (q : E × E) (hq : q ∈ S) :=
+    h p ⟨hp.1, hδ hp.2, trivial⟩ q ⟨hq.1, hδ hq.2, trivial⟩
+  refine ⟨ball x (δ / 2), ball_mem_nhds _ (half_pos hd), ?_⟩
+  intro a ha b hb u hu v hv
+  let M := max ‖u - y‖ ‖v - y‖
+  -- This ensures s * (δ / 2) + M < (s - r) * δ for both shifted endpoints.
+  let s := 2 * r + 1 + 2 * M / δ
+  have hM : 0 ≤ M := le_trans (norm_nonneg _) (le_max_left _ _)
+  have hs : 0 < s := by unfold s; positivity
+  have hrs : r + 1 ≤ s := by
+    unfold s
+    linarith [show 0 ≤ 2 * M / δ by positivity]
+  have he := shiftSum_embedding hS hr hrs hypo
+  let V := ball (shiftSum s (x, y)) ((s - r) * δ)
+  have hlocal (p : E × E) (hp : p ∈ S) (hV : shiftSum s p ∈ V) :
+      S =ᶠ[𝓝 p] graph T := by
+    have H := shiftSum_lower (s := s) (hypo p hp (x, y) ⟨hy, mem_closedBall_self hd.le⟩)
+    unfold V at hV
+    rw [mem_ball, dist_eq_norm, ← map_sub] at hV
+    have hi : p.1 ∈ ball x δ := by
+      rw [mem_ball, dist_eq_norm]
+      exact lt_of_mul_lt_mul_left (H.trans_lt hV) (by linarith : 0 ≤ s - r)
+    filter_upwards [continuous_fst.continuousAt.preimage_mem_nhds (isOpen_ball.mem_nhds hi)]
+      with q hq
+    exact propext (and_iff_left (ball_subset_closedBall (show q.1 ∈ ball x δ from hq)))
+  have inside {c w : E} (hcx : c ∈ ball x (δ / 2)) (hw : ‖w - y‖ ≤ M) :
+      shiftSum s (c, w) ∈ V := by
+    unfold V
+    rw [mem_ball, dist_eq_norm, ← map_sub]
+    apply lt_of_le_of_lt (norm_add_le (s • (c - x)) (w - y))
+    rw [norm_smul, Real.norm_eq_abs, abs_of_pos hs]
+    rw [mem_ball, dist_eq_norm] at hcx
+    have heq : s * δ = (2 * r + 1) * δ + 2 * M := by
+      unfold s
+      rw [add_mul, div_mul_cancel₀ _ hd.ne']
+    linarith [mul_lt_mul_of_pos_left hcx hs]
+  have sub : ball x (δ / 2) ⊆ closedBall x δ :=
+    (ball_subset_ball (half_le_self hd.le)).trans ball_subset_closedBall
+  exact reflected_pair hs he hpos isOpen_ball hlocal
+    ⟨(b, v), hv, sub hb⟩ ⟨(a, u), hu, sub ha⟩
+    ((convex_ball _ _).segment_subset (inside hb (le_max_right _ _)) (inside ha (le_max_left _ _)))
+
+/-- Semilocal regular coderivative criterion for maximal monotonicity on a nonempty
+closed graph with convex domain [Mordukhovich 2018, Thm. 5.4, pp. 196–198]. -/
+theorem isMaximalMonotoneOp_iff_semilocallyHypomonotoneOn_regularCoderiv
+    (hc : IsClosed (graph T)) (hne : (graph T).Nonempty) (hd : Convex ℝ (dom T)) :
+    IsMaximalMonotoneOp T ↔ IsSemilocallyHypomonotoneOn T univ ∧
+      ∀ x y z w : E, toDual ℝ E z ∈ regularCoderiv T x y (toDual ℝ E w) →
+        0 ≤ ⟪z, w⟫_ℝ := by
+  rw [isMaximalMonotoneOp_iff_regularCoderiv hc hne]
+  refine ⟨fun ⟨h, hp⟩ ↦ ⟨h.isSemilocallyHypomonotoneOn _, hp⟩, ?_⟩
+  rintro ⟨h, hp⟩
+  exact ⟨((h.isSemilocallyMonotoneOn hc hp).isMonotoneOp hd).isHypomonotoneOp, hp⟩
+
+omit [FiniteDimensional ℝ E] in
+/-- Semilocal monotonicity implies semilocal hypomonotonicity. -/
+theorem IsSemilocallyMonotoneOn.isSemilocallyHypomonotoneOn {s : Set E}
+    (h : IsSemilocallyMonotoneOn T s) : IsSemilocallyHypomonotoneOn T s := by
+  intro x hx
+  obtain ⟨U, hU, hm⟩ := h x hx
+  refine ⟨U, hU, 1, one_pos, ?_⟩
+  intro p hp q hq
+  exact (neg_nonpos.mpr (by positivity)).trans (hm _ hp.2.1 _ hq.2.1 _ hp.1 _ hq.1)
+
+/-! ### A nonconvex domain with convex closure [Mordukhovich 2018, Example 5.5, p. 199] -/
+
+/-- The negative reciprocal, with empty value at zero. -/
+def negReciprocal (x : ℝ) : Set ℝ := {y | x * y = -1}
+
+namespace negReciprocal
+
+/-- Each nonzero input has a unique value. -/
+theorem apply_of_ne_zero {x : ℝ} (hx : x ≠ 0) : negReciprocal x = {-x⁻¹} := by
+  ext y
+  rw [mem_singleton_iff, ← mul_right_inj' hx, mul_neg, mul_inv_cancel₀ hx]
+  rfl
+
+/-- The graph is the closed level set `xy = -1`. -/
+theorem isClosed_graph : IsClosed (graph negReciprocal) :=
+  isClosed_eq (continuous_fst.mul continuous_snd) continuous_const
+
+/-- The domain is the punctured line. -/
+theorem dom_eq : dom negReciprocal = {0}ᶜ := by
+  ext x
+  change (negReciprocal x).Nonempty ↔ x ≠ 0
+  by_cases hx : x = 0
+  · simp [hx, negReciprocal]
+  · simp [apply_of_ne_zero hx, hx]
+
+/-- The midpoint of the two inputs `-1` and `1` is missing. -/
+theorem not_convex_dom : ¬ Convex ℝ (dom negReciprocal) := by
+  rw [dom_eq]
+  intro h
+  have H := h.midpoint_mem (x := -1) (y := 1) (by simp) (by simp)
+  simp [midpoint_eq_smul_add] at H
+
+/-- The closure of the domain is the whole real line. -/
+theorem closure_dom : closure (dom negReciprocal) = univ := by
+  rw [dom_eq, closure_compl_singleton]
+
+/-- On either open half-line the monotonicity pairing is nonnegative. -/
+theorem semilocallyMonotone : IsSemilocallyMonotoneOn negReciprocal univ := by
+  intro x hx
+  rw [dom_eq] at hx
+  have hx0 : x ≠ 0 := hx.2
+  obtain ⟨U, hU, hsign⟩ : ∃ U ∈ 𝓝 x, ∀ a ∈ U, ∀ b ∈ U, 0 < a * b := by
+    rcases hx0.lt_or_gt with h | h
+    · exact ⟨Iio 0, Iio_mem_nhds h, fun _ ha _ hb ↦ mul_pos_of_neg_of_neg ha hb⟩
+    · exact ⟨Ioi 0, Ioi_mem_nhds h, fun _ ha _ hb ↦ mul_pos ha hb⟩
+  refine ⟨U, hU, ?_⟩
+  intro a ha b hb u hu v hv
+  change a * u = -1 at hu
+  change b * v = -1 at hv
+  rw [Real.inner_apply]
+  apply nonneg_of_mul_nonneg_right _ (hsign a ha b hb)
+  have he : a * b * ((u - v) * (a - b)) = (a - b) ^ 2 := by
+    linear_combination b * (a - b) * hu - a * (a - b) * hv
+  rw [he]
+  exact sq_nonneg _
+
+/-- The derivative `1 / x²` gives the positive-semidefiniteness condition (5.2). -/
+theorem inner_nonneg_of_mem_regularCoderiv (x y z w : ℝ)
+    (hz : toDual ℝ ℝ z ∈ regularCoderiv negReciprocal x y (toDual ℝ ℝ w)) :
+    0 ≤ ⟪z, w⟫_ℝ := by
+  have hy : y ∈ negReciprocal x := hz.1
+  have hx : x ≠ 0 := by
+    rintro rfl
+    simp [negReciprocal] at hy
+  rw [apply_of_ne_zero hx, mem_singleton_iff] at hy
+  subst y
+  have he : ∀ᶠ t in 𝓝 x, negReciprocal t = {-t⁻¹} :=
+    (eventually_ne_nhds hx).mono fun _ ht ↦ apply_of_ne_zero ht
+  rw [regularCoderiv_congr he,
+    regularCoderiv_of_hasFDerivAt (f := fun t : ℝ ↦ -t⁻¹)
+      (hasDerivAt_inv hx).neg.hasFDerivAt, mem_singleton_iff] at hz
+  change 0 ≤ (toDual ℝ ℝ z) w
+  rw [hz, ContinuousLinearMap.comp_apply, toDual_apply_apply, Real.inner_apply]
+  change 0 ≤ w * (w * -(-(x ^ 2)⁻¹))
+  rw [neg_neg, ← mul_assoc, ← sq]
+  positivity
+
+/-- Across the two branches the monotonicity inequality fails. -/
+theorem not_isMonotoneOp : ¬ IsMonotoneOp negReciprocal := by
+  intro h
+  have H := h 1 (-1) (-1) (by norm_num [negReciprocal]) 1 (by norm_num [negReciprocal])
+  norm_num [Real.inner_apply] at H
+
+end negReciprocal
+
+/-! ### Limiting coderivative criteria [Mordukhovich 2018, Thm. 5.6, pp. 199–200] -/
+
+/-- Positive semidefiniteness everywhere on the graph is equivalent for the regular
+and limiting coderivatives [Mordukhovich 2018, (5.2) and (5.11)]. -/
+theorem regularCoderiv_inner_nonneg_iff_coderiv :
+    (∀ x y z w : E, toDual ℝ E z ∈ regularCoderiv T x y (toDual ℝ E w) → 0 ≤ ⟪z, w⟫_ℝ) ↔
+    (∀ x y z w : E, toDual ℝ E z ∈ coderiv T x y (toDual ℝ E w) → 0 ≤ ⟪z, w⟫_ℝ) := by
+  refine ⟨?_, fun h x y z w hz ↦ h x y z w (regularCoderiv_subset_coderiv hz)⟩
+  intro h x y z w hz
+  have hp : (x, y) ∈ graph T := hz.1
+  rw [coderiv_eq_outerLimit hp] at hz
+  obtain ⟨q, u, hq, hu, hm⟩ := hz
+  have hz' := ((toDual ℝ E).symm.continuous.tendsto _).comp hu
+  have hw' := ((toDual ℝ E).symm.continuous.tendsto _).comp (tendsto_snd.comp hq)
+  rw [LinearIsometryEquiv.symm_apply_apply] at hz' hw'
+  apply ge_of_tendsto (hz'.inner hw')
+  refine Eventually.of_forall fun k ↦ h (q k).1.1 (q k).1.2 _ _ ?_
+  simpa [Function.comp_def] using hm k
+
+/-- Global limiting coderivative criterion [Mordukhovich 2018, Thm. 5.6]. -/
+theorem isMaximalMonotoneOp_iff_coderiv (hc : IsClosed (graph T))
+    (hne : (graph T).Nonempty) :
+    IsMaximalMonotoneOp T ↔ IsHypomonotoneOp T ∧
+      ∀ x y z w : E, toDual ℝ E z ∈ coderiv T x y (toDual ℝ E w) → 0 ≤ ⟪z, w⟫_ℝ := by
+  rw [isMaximalMonotoneOp_iff_regularCoderiv hc hne, regularCoderiv_inner_nonneg_iff_coderiv]
+
+/-- Semilocal limiting coderivative criterion on a convex domain
+[Mordukhovich 2018, Thm. 5.6]. -/
+theorem isMaximalMonotoneOp_iff_semilocallyHypomonotoneOn_coderiv
+    (hc : IsClosed (graph T)) (hne : (graph T).Nonempty) (hd : Convex ℝ (dom T)) :
+    IsMaximalMonotoneOp T ↔ IsSemilocallyHypomonotoneOn T univ ∧
+      ∀ x y z w : E, toDual ℝ E z ∈ coderiv T x y (toDual ℝ E w) → 0 ≤ ⟪z, w⟫_ℝ := by
+  rw [isMaximalMonotoneOp_iff_semilocallyHypomonotoneOn_regularCoderiv hc hne hd,
+    regularCoderiv_inner_nonneg_iff_coderiv]
+
+/-! ### Preservation under addition (an application of Remark 5.7) -/
+
+open scoped Pointwise
+
+variable {S : E → Set E}
+
+omit [FiniteDimensional ℝ E] in
+/-- The graph of a maximal monotone operator is closed. -/
+theorem IsMaximalMonotoneOp.isClosed_graph (h : IsMaximalMonotoneOp T) :
+    IsClosed (graph T) := by
+  refine isClosed_of_closure_subset fun p hp ↦ h.2 p.1 p.2 ?_
+  intro x y hy
+  have hc : IsClosed {q : E × E | 0 ≤ ⟪q.2 - y, q.1 - x⟫_ℝ} :=
+    isClosed_le continuous_const ((continuous_snd.sub continuous_const).inner
+      (continuous_fst.sub continuous_const))
+  exact closure_minimal (fun q hq ↦ h.1 q.1 x q.2 hq y hy) hc hp
+
+omit [FiniteDimensional ℝ E] in
+/-- The pointwise sum of monotone operators is monotone. -/
+theorem IsMonotoneOp.add (hS : IsMonotoneOp S) (hT : IsMonotoneOp T) :
+    IsMonotoneOp (fun x ↦ S x + T x) := by
+  intro x y a ha b hb
+  obtain ⟨u, hu, v, hv, rfl⟩ := Set.mem_add.mp ha
+  obtain ⟨w, hw, z, hz, rfl⟩ := Set.mem_add.mp hb
+  rw [add_sub_add_comm, inner_add_left]
+  exact add_nonneg (hS x y u hu w hw) (hT x y v hv z hz)
+
+/-- An application of [Mordukhovich 2018, Remark 5.7, p. 200] to addition.
+For a nonempty closed sum graph, local boundedness of the decompositions and
+qualification (3.22) allow the sum rule (Thm. 3.9(ii)) to transfer (5.11). -/
+theorem IsMaximalMonotoneOp.add (hS : IsMaximalMonotoneOp S) (hT : IsMaximalMonotoneOp T)
+    (hc : IsClosed (graph fun x ↦ S x + T x)) (hne : (graph fun x ↦ S x + T x).Nonempty)
+    (hb : ∀ p ∈ graph (fun x ↦ S x + T x), LocallyBoundedAt (sumAuxMap S T) p)
+    (hq : ∀ x a b, a ∈ S x → b ∈ T x →
+      ∀ u ∈ coderiv S x a 0, -u ∈ coderiv T x b 0 → u = 0) :
+    IsMaximalMonotoneOp (fun x ↦ S x + T x) := by
+  refine (isMaximalMonotoneOp_iff_coderiv hc hne).mpr
+    ⟨(hS.1.add hT.1).isHypomonotoneOp, ?_⟩
+  intro x y z w hz
+  obtain ⟨p, hp, hsum⟩ := mem_iUnion₂.mp (coderiv_add_subset_iUnion
+    hS.isClosed_graph hT.isClosed_graph (hb (x, y) hz.1)
+    (fun s hs ↦ hq x s.1 s.2 hs.1 hs.2.1) _ hz)
+  obtain ⟨u, hu, v, hv, he⟩ := Set.mem_add.mp hsum
+  obtain ⟨a, rfl⟩ := (toDual ℝ E).surjective u
+  obtain ⟨b, rfl⟩ := (toDual ℝ E).surjective v
+  have hab : a + b = z := (toDual ℝ E).injective (by rw [map_add, he])
+  rw [← hab, inner_add_left]
+  have posS := ((isMaximalMonotoneOp_iff_coderiv hS.isClosed_graph
+    ⟨(x, p.1), hp.1⟩).mp hS).2
+  have posT := ((isMaximalMonotoneOp_iff_coderiv hT.isClosed_graph
+    ⟨(x, p.2), hp.2.1⟩).mp hT).2
+  exact add_nonneg (posS x p.1 a w hu) (posT x p.2 b w hv)
 
 end VariationalAnalysis

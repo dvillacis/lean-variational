@@ -131,4 +131,56 @@ example {T : E → Set E} (hc : IsClosed (graph T)) (hne : (graph T).Nonempty) :
       toDual ℝ E z ∈ regularCoderiv T x y (toDual ℝ E w) → 0 ≤ inner ℝ z w :=
   isMaximalMonotoneOp_iff_regularCoderiv hc hne
 
+omit [FiniteDimensional ℝ E] in
+/-- Semilocal monotonicity on convex domains [Mordukhovich 2018, Lemma 5.3]. -/
+example {T : E → Set E} (h : IsSemilocallyMonotoneOn T univ) (hc : Convex ℝ (dom T)) :
+    IsMonotoneOp T :=
+  h.isMonotoneOp hc
+
+open InnerProductSpace in
+/-- Semilocal regular coderivative criterion [Mordukhovich 2018, Thm. 5.4]. -/
+example {T : E → Set E} (hc : IsClosed (graph T)) (hne : (graph T).Nonempty)
+    (hd : Convex ℝ (dom T)) :
+    IsMaximalMonotoneOp T ↔ IsSemilocallyHypomonotoneOn T univ ∧
+      ∀ x y z w : E, toDual ℝ E z ∈ regularCoderiv T x y (toDual ℝ E w) → 0 ≤ inner ℝ z w :=
+  isMaximalMonotoneOp_iff_semilocallyHypomonotoneOn_regularCoderiv hc hne hd
+
+open InnerProductSpace in
+/-- Global limiting coderivative criterion [Mordukhovich 2018, Thm. 5.6]. -/
+example {T : E → Set E} (hc : IsClosed (graph T)) (hne : (graph T).Nonempty) :
+    IsMaximalMonotoneOp T ↔ IsHypomonotoneOp T ∧
+      ∀ x y z w : E, toDual ℝ E z ∈ coderiv T x y (toDual ℝ E w) → 0 ≤ inner ℝ z w :=
+  isMaximalMonotoneOp_iff_coderiv hc hne
+
+open InnerProductSpace in
+/-- Semilocal limiting coderivative criterion [Mordukhovich 2018, Thm. 5.6]. -/
+example {T : E → Set E} (hc : IsClosed (graph T)) (hne : (graph T).Nonempty)
+    (hd : Convex ℝ (dom T)) :
+    IsMaximalMonotoneOp T ↔ IsSemilocallyHypomonotoneOn T univ ∧
+      ∀ x y z w : E, toDual ℝ E z ∈ coderiv T x y (toDual ℝ E w) → 0 ≤ inner ℝ z w :=
+  isMaximalMonotoneOp_iff_semilocallyHypomonotoneOn_coderiv hc hne hd
+
+/-- A sufficient condition for sums, applying [Mordukhovich 2018, Remark 5.7]. -/
+example {S T : E → Set E} (hS : IsMaximalMonotoneOp S) (hT : IsMaximalMonotoneOp T)
+    (hc : IsClosed (graph fun x ↦ S x + T x)) (hne : (graph fun x ↦ S x + T x).Nonempty)
+    (hb : ∀ p ∈ graph (fun x ↦ S x + T x), LocallyBoundedAt (sumAuxMap S T) p)
+    (hq : ∀ x a b, a ∈ S x → b ∈ T x →
+      ∀ u ∈ coderiv S x a 0, -u ∈ coderiv T x b 0 → u = 0) :
+    IsMaximalMonotoneOp (fun x ↦ S x + T x) :=
+  hS.add hT hc hne hb hq
+
 end Inner
+
+open InnerProductSpace in
+/-- Convexity of the domain closure does not suffice in Theorem 5.4
+[Mordukhovich 2018, Example 5.5]. -/
+example : ∃ T : ℝ → Set ℝ, IsClosed (graph T) ∧ (graph T).Nonempty ∧
+    ¬ Convex ℝ (dom T) ∧ Convex ℝ (closure (dom T)) ∧ IsSemilocallyMonotoneOn T univ ∧
+    IsSemilocallyHypomonotoneOn T univ ∧
+    (∀ x y z w : ℝ, toDual ℝ ℝ z ∈ regularCoderiv T x y (toDual ℝ ℝ w) → 0 ≤ inner ℝ z w) ∧
+    ¬ IsMonotoneOp T :=
+  ⟨negReciprocal, negReciprocal.isClosed_graph, ⟨(1, -1), by simp [mem_graph_iff, negReciprocal]⟩,
+    negReciprocal.not_convex_dom, by rw [negReciprocal.closure_dom]; exact convex_univ,
+    negReciprocal.semilocallyMonotone,
+    negReciprocal.semilocallyMonotone.isSemilocallyHypomonotoneOn,
+    negReciprocal.inner_nonneg_of_mem_regularCoderiv, negReciprocal.not_isMonotoneOp⟩

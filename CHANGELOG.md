@@ -15,7 +15,16 @@ All notable changes to this library are recorded here. The format follows
 
 - Hypomonotonicity and the regular coderivative criterion for maximal monotonicity
   on nonempty closed graphs (Mordukhovich 2018, Def. 5.1 and Thm. 5.2).
-
+- Semilocal monotonicity implies global monotonicity on convex domains
+  (Mordukhovich 2018, Lemma 5.3).
+- Regular coderivative criterion under semilocal hypomonotonicity for nonempty closed
+  graphs with convex domains (Mordukhovich 2018, Thm. 5.4).
+- The negative reciprocal counterexample to replacing a convex domain by one with
+  convex closure (Mordukhovich 2018, Example 5.5).
+- Limiting coderivative criteria for maximal monotonicity under global or semilocal
+  hypomonotonicity (Mordukhovich 2018, Thm. 5.6).
+- A sufficient condition for the pointwise sum of two maximal monotone operators to
+  remain maximal monotone (an application of Mordukhovich 2018, Remark 5.7).
 - `VariationalAnalysisTest`, a test library run by `lake test`: it restates the main results
   with their hypotheses written out, so that a change to one of these statements is noticed,
   and it compiles the example of the README.
